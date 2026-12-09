@@ -103,18 +103,39 @@ fi
 sudo reboot
 ```
 
-To go back to the Raspberry Pi desktop, run this over SSH:
+To go back to the Raspberry Pi desktop, run this over SSH. If you use the text
+login screen below, press F3 there instead:
 
 ```bash
 sudo raspi-config nonint do_wayland W2
 sudo reboot
 ```
 
-### Optional: login screen theme
+### Optional: text login screen
+
+This replaces the LightDM login screen with a gruvbox text one (greetd and
+tuigreet). Save your work and run these commands over SSH.
 
 ```bash
-sudo cp /etc/lightdm/pi-greeter.conf /etc/lightdm/pi-greeter.conf.bak
-sudo cp ~/.ucsl/config/system/pi-greeter.conf /etc/lightdm/
+sudo apt -y install greetd tuigreet xinit
+sudo install -m 755 ~/.ucsl/config/system/ucsl-greeter ~/.ucsl/config/system/start-dwm /usr/local/bin/
+sudo cp /etc/greetd/config.toml /etc/greetd/config.toml.bak
+sudo sed -i 's|^command = .*|command = "/usr/local/bin/ucsl-greeter"|' /etc/greetd/config.toml
+sudo install -d -o "$(sed -n 's/^user = "\(.*\)"/\1/p' /etc/greetd/config.toml)" /var/cache/tuigreet
+sudo ln -sf /usr/lib/systemd/system/greetd.service /etc/systemd/system/display-manager.service
+sudo systemctl daemon-reload
+sudo reboot
+```
+
+On the login screen, F3 picks another desktop and F4 opens the power menu. If dwm
+does not start, check `~/.cache/startx.log`.
+
+To go back to LightDM, run this over SSH:
+
+```bash
+sudo ln -sf /usr/lib/systemd/system/lightdm.service /etc/systemd/system/display-manager.service
+sudo systemctl daemon-reload
+sudo reboot
 ```
 
 ## 5. Set up the shell

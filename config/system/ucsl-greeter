@@ -1,0 +1,20 @@
+#!/bin/sh
+# Gruvbox colors for the text console
+i=0
+for c in 1d2021 cc241d b8bb26 fabd2f 83a598 fe8019 8ec07c ebdbb2 \
+         928374 fb4934 b8bb26 fabd2f 83a598 d3869b 8ec07c fbf1c7; do
+  printf '\033]P%x%s' "$i" "$c"
+  i=$((i + 1))
+done
+printf '\033[2J\033[H'
+
+# Large, retro font
+for f in VGA32x16 TerminusBold32x16; do
+  setfont "/usr/share/consolefonts/Lat15-$f.psf.gz" 2>/dev/null && break
+done
+
+exec tuigreet --time --remember --asterisks --width 50 --container-padding 2 \
+  --theme 'text=gray;time=green;border=magenta;title=yellow;prompt=cyan;input=gray;action=gray;button=yellow' \
+  --kb-power 4 \
+  --power-shutdown 'systemctl poweroff' --power-reboot 'systemctl reboot' \
+  --cmd /usr/local/bin/start-dwm
