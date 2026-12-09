@@ -16,9 +16,9 @@ cpu() {
 }
 
 pkg_updates() {
-  updates=$(timeout 20 sudo apt update | awk '/packages can be/ {print $1}')
+  updates=$(apt list --upgradable 2>/dev/null | grep -c '\[upgradable')
 
-  if [ -z "$updates" ]; then
+  if [ "$updates" -eq 0 ]; then
     printf "^c$white^  Fully Updated"
   else
     printf "^c$red^  $updates"" updates"
@@ -33,7 +33,7 @@ battery() {
   if [ "$get_status" = "Charging" ]; then
     printf "^c$green^  $get_capacity%%"
   else
-    if [ "$bright_val" -lt "$cutoff_val" ]
+    if [ "$get_capacity" -lt "$cutoff_val" ]
       then
         printf "^c$red^ 󰂀 $get_capacity%%"
       else
@@ -66,7 +66,7 @@ audio() {
 }
 
 disk() {
-  disk_val=$(df / | awk '/dev\/root/ {print $5}')
+  disk_val=$(df / | awk 'NR==2 {print $5}')
   
   printf "^c$white^  $disk_val%"
 }	

@@ -135,9 +135,9 @@ static const Key keys[] = {
     /* modifier                         key         function        argument */
 
     // audio 
-    {0,                 XF86XK_AudioLowerVolume,    spawn,          SHCMD("/usr/bin/pactl set-sink-volume 0 -5%")},
-    {0,                 XF86XK_AudioMute,           spawn,          SHCMD("/usr/bin/pactl set-sink-mute 0 toggle")},
-    {0,                 XF86XK_AudioRaiseVolume,    spawn,          SHCMD("/usr/bin/pactl set-sink-volume 0 +5%")},
+    {0,                 XF86XK_AudioLowerVolume,    spawn,          SHCMD("/usr/bin/pactl set-sink-volume @DEFAULT_SINK@ -5%")},
+    {0,                 XF86XK_AudioMute,           spawn,          SHCMD("/usr/bin/pactl set-sink-mute @DEFAULT_SINK@ toggle")},
+    {0,                 XF86XK_AudioRaiseVolume,    spawn,          SHCMD("/usr/bin/pactl set-sink-volume @DEFAULT_SINK@ +5%")},
     
     // brightness
     {0,			XF86XK_MonBrightnessUp,	    spawn,	    SHCMD("/usr/local/bin/brightness.sh -up")},
