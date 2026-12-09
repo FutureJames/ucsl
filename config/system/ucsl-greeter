@@ -15,6 +15,5 @@ done
 
 exec tuigreet --time --remember --asterisks --width 50 --container-padding 2 \
   --theme 'text=gray;time=green;border=magenta;title=yellow;prompt=cyan;input=gray;action=gray;button=yellow' \
-  --kb-power 4 \
   --power-shutdown 'systemctl poweroff' --power-reboot 'systemctl reboot' \
   --cmd /usr/local/bin/start-dwm

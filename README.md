@@ -127,7 +127,7 @@ sudo systemctl daemon-reload
 sudo reboot
 ```
 
-On the login screen, F3 picks another desktop and F4 opens the power menu. If dwm
+On the login screen, F3 picks another desktop and F12 opens the power menu. If dwm
 does not start, check `~/.cache/startx.log`.
 
 To go back to LightDM, run this over SSH:
