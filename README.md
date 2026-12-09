@@ -79,32 +79,17 @@ cd
 ## 4. Make dwm the default session
 
 dwm needs X11, and Raspberry Pi OS now starts Wayland by default. Add dwm as a
-session:
-
-```bash
-sudo tee /usr/share/xsessions/dwm.desktop <<'DESKTOP'
-[Desktop Entry]
-Name=dwm
-Comment=Dynamic window manager
-Exec=/usr/local/bin/dwm
-Type=Application
-DESKTOP
-```
-
-Rotate the built-in screen for the login screen and dwm:
+session, and rotate the built-in screen for the login screen and dwm:
 
 ```bash
 sudo mkdir -p /etc/X11/xorg.conf.d
-sudo tee /etc/X11/xorg.conf.d/90-uconsole-rotate.conf <<'XORG'
-Section "Monitor"
-    Identifier "DSI-2"
-    Option "Rotate" "right"
-EndSection
-XORG
+sudo cp ~/.ucsl/config/system/dwm.desktop /usr/share/xsessions/
+sudo cp ~/.ucsl/config/system/90-uconsole-rotate.conf /etc/X11/xorg.conf.d/
 ```
 
 If the screen is still sideways after the reboot below, run
-`ls /sys/class/drm | grep DSI` and use the name it shows, such as `DSI-1`.
+`ls /sys/class/drm | grep DSI`. Put the name it shows, such as `DSI-1`, in
+`/etc/X11/xorg.conf.d/90-uconsole-rotate.conf`.
 
 Switch to X11, then select dwm:
 
@@ -129,15 +114,7 @@ sudo reboot
 
 ```bash
 sudo cp /etc/lightdm/pi-greeter.conf /etc/lightdm/pi-greeter.conf.bak
-sudo tee /etc/lightdm/pi-greeter.conf <<'GREETER'
-[greeter]
-desktop_bg=#00574C
-wallpaper_mode=crop
-gtk-theme-name=Emacs
-gtk-icon-theme-name=hicolor
-gtk-font-name=BigBlueTerm437NerdFont 15
-hide-user-image = true
-GREETER
+sudo cp ~/.ucsl/config/system/pi-greeter.conf /etc/lightdm/
 ```
 
 ## 5. Set up the shell
@@ -219,8 +196,8 @@ Install mpv and yt-dlp. yt-dlp needs nodejs for full YouTube support:
 sudo apt -y install mpv ffmpeg nodejs
 pipx install "yt-dlp[default]"
 mkdir -p ~/.config/yt-dlp ~/.config/mpv
-echo '--js-runtimes node' >> ~/.config/yt-dlp/config
-echo 'ytdl-format=bestvideo[height<=?720]+bestaudio/best' >> ~/.config/mpv/mpv.conf
+cp ~/.ucsl/config/yt-dlp/config ~/.config/yt-dlp/
+cp ~/.ucsl/config/mpv/mpv.conf ~/.config/mpv/
 ```
 
 Add these lines at the end of `~/.zshrc`, then reopen the terminal:
@@ -243,183 +220,26 @@ In Midnight Commander (`mc`), press F9, then choose Options > Appearance > Skin:
 
 ## 7. Gruvbox themes (optional)
 
-These commands create the config files, so there is nothing to copy from an old
-SD card. They replace any existing `init.vim`, `gruvbox.py` and `gruv.theme`.
-
-### Neovim
+Copy the Neovim, ranger and btop configs. This replaces any files with the same
+names:
 
 ```bash
-mkdir -p ~/.config/nvim
-cat > ~/.config/nvim/init.vim <<'EOF'
-call plug#begin()
-Plug 'morhetz/gruvbox'
-call plug#end()
+mkdir -p ~/.config
+cp -r ~/.ucsl/config/nvim ~/.ucsl/config/ranger ~/.ucsl/config/btop ~/.config/
+```
 
-set number
-set mouse=a
-set ignorecase smartcase
-set expandtab shiftwidth=4 tabstop=4
-set termguicolors
-set background=dark
-silent! colorscheme gruvbox
-EOF
+**Neovim:** install the plugin manager, then the plugins. Open `nvim` afterwards.
+
+```bash
 curl -fLo ~/.local/share/nvim/site/autoload/plug.vim --create-dirs \
   https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim
+nvim '+PlugInstall --sync' +qall
 ```
 
-Open `nvim`, run `:PlugInstall`, then quit with `:qa` and open it again.
+**ranger:** the theme is on the next time you open it.
 
-### ranger
-
-```bash
-mkdir -p ~/.config/ranger/colorschemes
-cat > ~/.config/ranger/colorschemes/gruvbox.py <<'EOF'
-from ranger.colorschemes.default import Default
-from ranger.gui.color import default, normal, bold, reverse
-
-BG = 235
-GRAY = 245
-FG = 223
-RED = 167
-GREEN = 142
-YELLOW = 214
-BLUE = 109
-PURPLE = 175
-AQUA = 108
-ORANGE = 208
-
-
-class Scheme(Default):
-    progress_bar_color = BLUE
-
-    def use(self, context):
-        fg, bg, attr = Default.use(self, context)
-
-        if context.reset:
-            return fg, bg, attr
-
-        if context.in_browser:
-            fg, bg = FG, default
-            attr = reverse if context.selected else normal
-
-            if context.directory:
-                fg = BLUE
-                attr |= bold
-            elif context.executable and not context.link:
-                fg = GREEN
-                attr |= bold
-            if context.container:
-                fg = RED
-            if context.image:
-                fg = PURPLE
-            elif context.video or context.audio:
-                fg = ORANGE
-            elif context.document:
-                fg = YELLOW
-            if context.link:
-                fg = AQUA if context.good else RED
-            if context.empty or context.error:
-                fg = RED
-            if context.border:
-                fg = GRAY
-            if context.tag_marker and not context.selected:
-                fg = RED
-                attr |= bold
-            if not context.selected and (context.cut or context.copied):
-                fg = GRAY
-            if context.main_column and context.marked:
-                fg = YELLOW
-                attr |= bold
-
-        elif context.in_titlebar:
-            if context.hostname:
-                fg = RED if context.bad else GREEN
-            elif context.directory:
-                fg = BLUE
-            elif context.link:
-                fg = AQUA
-            elif context.tab:
-                fg = YELLOW if context.good else GRAY
-            else:
-                fg = FG
-
-        elif context.in_statusbar:
-            if context.permissions:
-                fg = RED if context.bad else AQUA
-            if context.message and context.bad:
-                fg = RED
-            if context.loaded:
-                fg, bg = BG, BLUE
-
-        return fg, bg, attr
-EOF
-grep -qxF 'set colorscheme gruvbox' ~/.config/ranger/rc.conf 2>/dev/null || \
-  echo 'set colorscheme gruvbox' >> ~/.config/ranger/rc.conf
-```
-
-### btop
-
-```bash
-mkdir -p ~/.config/btop/themes
-cat > ~/.config/btop/themes/gruv.theme <<'EOF'
-# Text and background
-theme[main_bg]="#282828"
-theme[main_fg]="#ebdbb2"
-theme[title]="#fbf1c7"
-theme[hi_fg]="#fe8019"
-theme[selected_bg]="#504945"
-theme[selected_fg]="#fabd2f"
-theme[inactive_fg]="#665c54"
-theme[graph_text]="#a89984"
-theme[meter_bg]="#3c3836"
-theme[proc_misc]="#8ec07c"
-
-# Box outlines
-theme[cpu_box]="#83a598"
-theme[mem_box]="#b8bb26"
-theme[net_box]="#d3869b"
-theme[proc_box]="#fe8019"
-theme[div_line]="#504945"
-
-# Temperature and CPU: green, yellow, red
-theme[temp_start]="#b8bb26"
-theme[temp_mid]="#fabd2f"
-theme[temp_end]="#fb4934"
-theme[cpu_start]="#b8bb26"
-theme[cpu_mid]="#fabd2f"
-theme[cpu_end]="#fb4934"
-
-# Memory and disks
-theme[free_start]="#79740e"
-theme[free_mid]="#98971a"
-theme[free_end]="#b8bb26"
-theme[cached_start]="#076678"
-theme[cached_mid]="#458588"
-theme[cached_end]="#83a598"
-theme[available_start]="#b57614"
-theme[available_mid]="#d79921"
-theme[available_end]="#fabd2f"
-theme[used_start]="#9d0006"
-theme[used_mid]="#cc241d"
-theme[used_end]="#fb4934"
-
-# Network
-theme[download_start]="#076678"
-theme[download_mid]="#458588"
-theme[download_end]="#83a598"
-theme[upload_start]="#8f3f71"
-theme[upload_mid]="#b16286"
-theme[upload_end]="#d3869b"
-
-# Process list
-theme[process_start]="#b8bb26"
-theme[process_mid]="#fabd2f"
-theme[process_end]="#fb4934"
-EOF
-```
-
-Open `btop`, press Esc, choose Options, and use the left and right arrows on
-"Color theme" until you reach `gruv`.
+**btop:** open `btop`, press Esc, choose Options, and use the left and right arrows
+on "Color theme" until you reach `gruv`.
 
 ## 8. Gmail in mutt (optional)
 
@@ -442,64 +262,17 @@ pass init uconsole-mail
 pass insert gmail-app
 ```
 
-Create the config. This replaces any existing `~/.mutt/muttrc`:
+Copy the config and open it. This replaces any existing `~/.mutt/muttrc`:
 
 ```bash
 mkdir -p ~/.mutt ~/.cache/mutt
-cat > ~/.mutt/muttrc <<'EOF'
-# Account: change these two lines
-set my_email = "you@gmail.com"
-set realname = "Your Name"
-
-set from = $my_email
-set use_from = yes
-set ssl_force_tls = yes
-
-# Receiving
-set imap_user = $my_email
-set imap_pass = "`pass show gmail-app`"
-set folder = "imaps://imap.gmail.com/"
-set spoolfile = "+INBOX"
-set postponed = "+[Gmail]/Drafts"
-set trash = "+[Gmail]/Trash"
-set mail_check = 60
-mailboxes +INBOX "+[Gmail]/Sent Mail" "+[Gmail]/Drafts" "+[Gmail]/All Mail"
-
-# Sending (Gmail saves its own copy of sent mail)
-set smtp_url = "smtps://$my_email@smtp.gmail.com:465/"
-set smtp_pass = $imap_pass
-unset record
-
-# General
-set editor = "nvim"
-set sort = reverse-date
-set header_cache = "~/.cache/mutt/"
-set message_cachedir = "~/.cache/mutt/"
-auto_view text/html
-alternative_order text/plain text/html
-
-# Gruvbox colors
-color normal     color223 default
-color status     color223 color239
-color indicator  color235 color214
-color tree       color108 default
-color header     color109 default "^(From|Date|To):"
-color header     color214 default "^Subject:"
-color quoted     color142 default
-color quoted1    color108 default
-color signature  color245 default
-color attachment color175 default
-color error      color167 default
-color message    color142 default
-color index      color214 default "~N"
-color index      color208 default "~F"
-color index      color167 default "~D"
-EOF
+cp ~/.ucsl/config/mutt/muttrc ~/.mutt/
 chmod 700 ~/.mutt ~/.cache/mutt
 nvim ~/.mutt/muttrc
 ```
 
-Fill in your address and name at the top, save with `:wq`, then run `mutt`.
+Fill in your address and name at the top, save with `:wq`, then run `mutt`. Edit
+only the copy in `~/.mutt`, so that your address does not end up on GitHub.
 
 mutt keeps unencrypted copies of messages in `~/.cache/mutt`. To avoid that,
 delete the `header_cache` and `message_cachedir` lines.

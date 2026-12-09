@@ -1,0 +1,47 @@
+# Account: change these two lines
+set my_email = "you@gmail.com"
+set realname = "Your Name"
+
+set from = $my_email
+set use_from = yes
+set ssl_force_tls = yes
+
+# Receiving
+set imap_user = $my_email
+set imap_pass = "`pass show gmail-app`"
+set folder = "imaps://imap.gmail.com/"
+set spoolfile = "+INBOX"
+set postponed = "+[Gmail]/Drafts"
+set trash = "+[Gmail]/Trash"
+set mail_check = 60
+mailboxes +INBOX "+[Gmail]/Sent Mail" "+[Gmail]/Drafts" "+[Gmail]/All Mail"
+
+# Sending (Gmail saves its own copy of sent mail)
+set smtp_url = "smtps://$my_email@smtp.gmail.com:465/"
+set smtp_pass = $imap_pass
+unset record
+
+# General
+set editor = "nvim"
+set sort = reverse-date
+set header_cache = "~/.cache/mutt/"
+set message_cachedir = "~/.cache/mutt/"
+auto_view text/html
+alternative_order text/plain text/html
+
+# Gruvbox colors
+color normal     color223 default
+color status     color223 color239
+color indicator  color235 color214
+color tree       color108 default
+color header     color109 default "^(From|Date|To):"
+color header     color214 default "^Subject:"
+color quoted     color142 default
+color quoted1    color108 default
+color signature  color245 default
+color attachment color175 default
+color error      color167 default
+color message    color142 default
+color index      color214 default "~N"
+color index      color208 default "~F"
+color index      color167 default "~D"
