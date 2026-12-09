@@ -138,6 +138,32 @@ sudo systemctl daemon-reload
 sudo reboot
 ```
 
+### Optional: log in automatically
+
+This needs the text login screen. The uConsole then starts straight into dwm, and
+the login screen still appears when you log out.
+
+**Anyone who turns the uConsole on gets into your account**, including your files
+and any websites you are signed in to. Skip this if you carry it around.
+
+Run this only once, because a second copy can stop greetd from starting:
+
+```bash
+sudo tee -a /etc/greetd/config.toml <<EOF
+
+[initial_session]
+command = "/usr/local/bin/start-dwm"
+user = "$USER"
+EOF
+sudo reboot
+```
+
+To turn it off:
+
+```bash
+sudo sed -i '/^\[initial_session\]/,$d' /etc/greetd/config.toml
+```
+
 ## 5. Set up the shell
 
 ```bash
