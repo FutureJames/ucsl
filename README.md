@@ -164,6 +164,27 @@ To turn it off:
 sudo sed -i '/^\[initial_session\]/,$d' /etc/greetd/config.toml
 ```
 
+### Optional: boot splash screen
+
+This replaces the Raspberry Pi splash screen with your wallpaper. Note the name
+the first command shows, so that you can go back to it.
+
+```bash
+plymouth-set-default-theme
+sudo mkdir -p /usr/share/plymouth/themes/ucsl
+sudo cp ~/.ucsl/config/plymouth/ucsl/* /usr/share/plymouth/themes/ucsl/
+sudo cp ~/.ucsl/wallpapers/gruv_10.png /usr/share/plymouth/themes/ucsl/splash.png
+sudo plymouth-set-default-theme -R ucsl
+```
+
+The last command takes a minute. If it shows an error, do not reboot.
+
+To go back, use the name the first command showed, usually `pix`:
+
+```bash
+sudo plymouth-set-default-theme -R pix
+```
+
 ## 5. Set up the shell
 
 ```bash

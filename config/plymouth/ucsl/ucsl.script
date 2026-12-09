@@ -1,0 +1,4 @@
+Window.SetBackgroundTopColor(0.157, 0.157, 0.157);
+Window.SetBackgroundBottomColor(0.157, 0.157, 0.157);
+image = Image("splash.png").Scale(Window.GetWidth(), Window.GetHeight());
+sprite = Sprite(image);
