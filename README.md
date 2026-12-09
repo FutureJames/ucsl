@@ -1,729 +1,509 @@
-- [Library Information](#org0a93f63)
-- [Stepper Motors](#org9bac8a2)
-- [Stepper Motor Controllers and Drivers](#orgf1aa7b0)
-- [Communication](#orga2f6a2f)
-- [Settings](#org6d043c2)
-- [Examples](#org3f060c6)
-- [Hardware Documentation](#orge381e19)
-- [Host Computer Setup](#orgc537c8a)
+# uConsole setup guide
 
-    <!-- This file is generated automatically from metadata -->
-    <!-- File edits may be overwritten! -->
+![Screenshot of the dwm desktop](screenshot.png)
 
+For a uConsole with a Raspberry Pi CM5, running Raspberry Pi OS Trixie with dwm.
 
-<a id="org0a93f63"></a>
+## 1. Install the base system
 
-# Library Information
+Follow the Install section of
+[uconsole-cm5](https://github.com/FutureJames/uconsole-cm5#install). It covers
+flashing, Wi-Fi, SSH, updates and the uConsole drivers.
 
--   **Name:** TMC2209
--   **Version:** 10.1.1
--   **License:** BSD
--   **URL:** <https://github.com/janelia-arduino/TMC2209>
--   **Author:** Peter Polidoro
--   **Email:** peter@polidoro.io
--   Contributors
-    -   thinkier
-    -   pvginkel
+Continue when the built-in screen works and you can connect from your laptop:
 
-
-## Description
-
-The TMC2209 is an ultra-silent motor driver IC for two phase stepper motors with both UART serial and step and direction interfaces.
-
-<img src="./images/trinamic_wiring-TMC2209-description.svg" width="1920px">
-
-
-<a id="org9bac8a2"></a>
-
-# Stepper Motors
-
-From Wikipedia, the free encyclopedia:
-
-A stepper motor, also known as step motor or stepping motor, is a brushless DC electric motor that divides a full rotation into a number of equal steps. The motor's position can be commanded to move and hold at one of these steps without any position sensor for feedback (an open-loop controller), as long as the motor is correctly sized to the application in respect to torque and speed.
-
-[Wikipedia - Stepper Motor](https://en.wikipedia.org/wiki/Stepper_motor)
-
-
-<a id="orgf1aa7b0"></a>
-
-# Stepper Motor Controllers and Drivers
-
-Stepper motors need both a controller and a driver. These may be combined into a single component or separated into multiple components that communicate with each other, as is the case with the TMC2209 stepper motor driver. One controller may be connected to more than one driver for coordinated multi-axis motion control.
-
-
-## Stepper Motor Controller
-
-A stepper motor controller is responsible for the commanding either the motor kinetics, the torque, or the motor kinematics, the position, speed, and acceleration of one or more stepper motors.
-
-
-## Stepper Motor Driver
-
-A stepper motor driver is responsible for commanding the electrical current through the motor coils as it changes with time to meet the requirements of the stepper motor controller.
-
-
-## TMC2209 Stepper Motor Driver and Controller Combination
-
-The TMC2209 is a stepper motor driver and it needs a stepper motor controller communicating with it.
-
-The TMC2209 can be used as both a stepper motor driver and stepper motor controller combined, independent from a separate stepper motor controller, but it is limited to simple velocity control mode only, with no direct position or acceleration control.
-
-In velocity control mode, the velocity of the motor is set by the method moveAtVelocity(int32\_t microsteps\_per\_period). The actual magnitude of the velocity depends on the TMC2209 clock frequency. The TMC2209 clock frequency (fclk) is normally 12 MHz if the internal clock is used, but can be between 4 and 16 MHz if an external clock is used.
-
-In general: microsteps\_per\_second = microsteps\_per\_period \* (fclk Hz / 2^24)
-
-Using internal 12 MHz clock (default): microsteps\_per\_second = microsteps\_per\_period \* 0.715 Hz
-
-Crude position control can be performed in this simple velocity control mode by commanding the driver to move the motor at a velocity, then after a given amount of time commanding it to stop, but small delays in the system will cause position errors. Plus without acceleration control, the stepper motor may also slip when it attempts to jump to a new velocity value causing more position errors. For some applications, these position errors may not matter, making simple velocity control good enough to save the trouble and expense of adding a separate stepper controller.
-
-Many of this library's examples use the simple velocity control mode to test the driver independently from a separate stepper motor controller, however in most real world applications a separate motor controller is needed, along with the TMC2209 and this library, for position and acceleration control.
-
-
-### Microcontroller Stepper Motor Controller
-
-One controller option is to use just a single microcontroller, communicating with the TMC2209 over both the UART serial interface and the step and direction interface.
-
-<img src="./images/trinamic_wiring-TMC2209-microcontroller.svg" width="1920px">
-
-
-### TMC429 and Microcontroller Stepper Motor Controller
-
-Another controller option is to use both a microcontroller and a separate step and direction controller, such as the TMC429.
-
-<img src="./images/trinamic_wiring-TMC2209-stepper-controller.svg" width="1920px">
-
-
-<a id="orga2f6a2f"></a>
-
-# Communication
-
-The TMC2209 driver has two interfaces to communicate with a stepper motor controller, a UART serial interface and a step and direction interface.
-
-The UART serial interface may be used for tuning and control options, for diagnostics, and for simple velocity commands.
-
-The step and direction interface may be used for real-time position, velocity, and acceleration commands. The step and direction signals may be synchronized with the step and direction signals to other stepper drivers for coordinated multi-axis motion.
-
-
-## UART Serial Interface
-
-[Wikipedia - UART](https://en.wikipedia.org/wiki/Universal_asynchronous_receiver-transmitter)
-
-The TMC2209 communicates over a UART serial port using a single wire interface, allowing either unidirectional communication, for parameter setting only, or for bidirectional communication allowing full control and diagnostics. It can be driven by any standard microcontroller UART or even by bit banging in software.
-
-
-### Unidirectional Communication
-
-TMC2209 parameters may be set using unidirectional communication from a microcontroller UART serial TX pin to the TMC2209 PDN\_UART pin. Responses from the TMC2209 to the microcontroller are ignored.
-
-<img src="./images/trinamic_wiring-TMC2209-unidirectional.svg" width="1920px">
-
-
-### Bidirectional Communication
-
-The UART single wire interface allows control of the TMC2209 with any set of microcontroller UART serial TX and RX pins.
-
-1.  Coupled
-
-    The simpliest way to connect the single TMC2209 serial signal to both the microcontroller TX pin and RX pin is to use a 1k resistor between the TX pin and the RX pin to separate them.
-    
-    Coupling the TX and RX lines together has the disadvantage of echoing all of the TX commands from the microcontroller to the TMC2209 on the microcontroller RX line. These echos need to be removed by this library in order to properly read responses from the TMC2209.
-    
-    Another disadvantage to coupling the TX and RX lines together is that it limits the length of wire between the microcontroller and the TMC2209. The TMC2209 performs a CRC (cyclic redundancy check) which helps increase interface distances while decreasing the risk of wrong or missed commands even in the event of electromagnetic disturbances.
-    
-    <img src="./images/trinamic_wiring-TMC2209-bidirectional-coupled.svg" width="1920px">
-
-
-### Serial Setup
-
-The microcontroller serial port must be specified during the TMC2209 setup.
-
-Microcontroller serial ports may either be implemented in hardware or software.
-
-Hardware serial ports use dedicated hardware on the microcontroller to perform serial UART communication.
-
-Software serial ports allow serial communication on other microcontroller digital pins that do not have dedicated UART hardware by replicating the functionality in software.
-
-Hardware serial ports should always be preferred over software serial ports. Software serial ports have many performance limitations, such as not allowing transmitting and receiving data at the same time, lower baud rates, and using software serial ports may affect performance of other code running on the microcontroller.
-
-Not all platforms implement SoftwareSerial, for example ESP32 and SAMD\_SERIES. If any other platforms fail to compile because SoftwareSerial cannot be found, please submit an issue saying which platform fails.
-
-1.  Hardware Serial Setup
-
-    ```cpp
-    #include <TMC2209.h>
-    
-    
-    // Instantiate TMC2209
-    TMC2209 stepper_driver;
-    
-    HardwareSerial & serial_stream = Serial1;
-    
-    void setup()
-    {
-      stepper_driver.setup(serial_stream);
-    }
-    ```
-
-2.  Hardware Serial Setup with Alternate RX and TX pins
-
-    Some microcontrollers (e.g. ESP32) allow alternative hardware serial RX and TX pins.
-    
-    ```cpp
-    #include <TMC2209.h>
-    
-    
-    // Instantiate TMC2209
-    TMC2209 stepper_driver;
-    
-    HardwareSerial & serial_stream = Serial1;
-    const long SERIAL_BAUD_RATE = 115200;
-    const int RX_PIN = 5;
-    const int TX_PIN = 26;
-    
-    void setup()
-    {
-      stepper_driver.setup(serial_stream, SERIAL_BAUD_RATE, TMC2209::SERIAL_ADDRESS_0, RX_PIN, TX_PIN);
-    }
-    ```
-
-3.  Software Serial Setup
-
-    ```cpp
-    #include <TMC2209.h>
-    
-    
-    // Instantiate TMC2209
-    TMC2209 stepper_driver;
-    
-    // Software serial ports should only be used for unidirectional communication
-    // The RX pin does not need to be connected, but it must be specified when
-    // creating an instance of a SoftwareSerial object
-    const int RX_PIN = 0;
-    const int TX_PIN = 1;
-    SoftwareSerial soft_serial(RX_PIN, TX_PIN);
-    
-    void setup()
-    {
-      stepper_driver.setup(soft_serial);
-    }
-    ```
-
-
-### Arduino Serial
-
-[Arduino Serial Web Page](https://www.arduino.cc/reference/en/language/functions/communication/serial)
-
-On some Arduino boards (e.g. Uno, Nano, Mini, and Mega) pins 0 and 1 are used for communication with the computer on the serial port named "Serial". Pins 0 and 1 cannot be used on these boards to communicate with the TMC2209. Connecting anything to these pins can interfere with that communication, including causing failed uploads to the board.
-
-Arduino boards with additional hardware serial ports, such as "Serial1" and "Serial2", can use those ports to communicate with the TMC2209.
-
-
-### Teensy Serial
-
-[Teensy Serial Web Page](https://www.pjrc.com/teensy/td_uart.html)
-
-The Teensy boards have 1 to 8 hardware serial ports (Serial1 - Serial8), which may be used to connect to serial devices.
-
-Unlike Arduino boards, the Teensy USB serial interface is not connected to pins 0 and 1, allowing pins 0 and 1 to be used to communicate with a TMC2209 using "Serial1".
-
-
-### Serial Baud Rate
-
-The serial baud rate is the speed of communication in bits per second of the UART serial port connected to the TMC2209.
-
-In theory, baud rates from 9600 Baud to 500000 Baud or even higher (when using an external clock) may be used. No baud rate configuration on the chip is required, as the TMC2209 automatically adapts to the baud rate. In practice, it was found that the baud rate may range from 19200 to 500000 without errors when using hardware serial ports. Software serial ports use a default baud rate of 9600.
-
-The higher the baud rate the better, but microcontrollers have various UART serial abilities and limitations which affects the maximum baud allowed. The baud rate may be specified when setting up the stepper driver.
-
-1.  Arduino
-
-    The maximum serial baud rate on typical Arduino boards is 115200, so that is the default when using hardware serial ports, but other values as low as 19200 may be used.
-    
-    <https://www.arduino.cc/reference/en/language/functions/communication/serial/>
-
-2.  Teensy
-
-    Teensy UART baud rates can go higher than many typical Arduino boards, so 500k is a good setting to use, but other values as low as 19200 may be used.
-    
-    [Teensy Serial Baud Rate Web Page](https://www.pjrc.com/teensy/td_uart.html)
-    
-    ```cpp
-    #include <TMC2209.h>
-    
-    // Instantiate TMC2209
-    TMC2209 stepper_driver;
-    HardwareSerial & serial_stream = Serial1;
-    const long SERIAL_BAUD_RATE = 500000;
-    
-    void setup()
-    {
-      stepper_driver.setup(Serial1, SERIAL_BAUD_RATE);
-    }
-    ```
-
-
-### Connecting multiple TMC2209 chips
-
-1.  Unidirectional Communication
-
-    1.  All chips using identical settings
-    
-        If only unidirectional communication is desired and all TMC2209 chips connected to the same serial line will have identical settings, then no serial addressing is required. All chips can be programmed in parallel like a single device.
-        
-        ```cpp
-        #include <TMC2209.h>
-        
-        // Instantiate a single TMC2209 to talk to multiple chips
-        TMC2209 stepper_drivers;
-        
-        void setup()
-        {
-          stepper_drivers.setup(Serial1);
-        }
-        ```
-        
-        <img src="./images/trinamic_wiring-TMC2209-unidirectional-multiple.svg" width="1920px">
-    
-    2.  Chips needing different settings using one UART
-    
-        ```cpp
-        #include <TMC2209.h>
-        
-        // Instantiate the two TMC2209
-        TMC2209 stepper_driver_0;
-        const TMC2209::SerialAddress SERIAL_ADDRESS_0 = TMC2209::SERIAL_ADDRESS_0;
-        TMC2209 stepper_driver_1;
-        const TMC2209::SerialAddress SERIAL_ADDRESS_1 = TMC2209::SERIAL_ADDRESS_1;
-        const long SERIAL_BAUD_RATE = 115200;
-        
-        void setup()
-        {
-          // TMC2209::SERIAL_ADDRESS_0 is used by default if not specified
-          stepper_driver_0.setup(Serial1, SERIAL_BAUD_RATE, SERIAL_ADDRESS_0);
-          stepper_driver_1.setup(Serial1, SERIAL_BAUD_RATE, SERIAL_ADDRESS_1);
-        }
-        ```
-        
-        <img src="./images/trinamic_wiring-TMC2209-unidirectional-multiple-address.svg" width="1920px">
-    
-    3.  Chips needing different settings using multiple UART
-    
-        ```cpp
-        #include <TMC2209.h>
-        
-        // Instantiate the two TMC2209
-        TMC2209 stepper_driver_0;
-        TMC2209 stepper_driver_1;
-        const long SERIAL_BAUD_RATE = 115200;
-        
-        void setup()
-        {
-          stepper_driver_0.setup(Serial1, SERIAL_BAUD_RATE);
-          stepper_driver_1.setup(Serial2, SERIAL_BAUD_RATE);
-        }
-        ```
-        
-        <img src="./images/trinamic_wiring-TMC2209-unidirectional-multiple-uart.svg" width="1920px">
-
-2.  Bidirectional Communication
-
-    1.  Chips needing different settings using one UART
-    
-        More than one TMC2209 may be connected to a single serial port, if each TMC2209 is assigned a unique serial address. The default serial address is "SERIAL\_ADDRESS\_0". The serial address may be changed from "SERIAL\_ADDRESS\_0" using the TMC2209 hardware input pins MS1 and MS2, to "SERIAL\_ADDRESS\_1", "SERIAL\_ADDRESS\_2", or "SERIAL\_ADDRESS\_3".
-        
-        The TMC2209 serial address must be specified during the TMC2209 setup, if it is not equal to the default of "SERIAL\_ADDRESS\_0".
-        
-        When multiple TMC2209 chips are connected to the same serial line with multiple addresses then the reply delay value should be increased, otherwise a non-addressed chip might detect a transmission error upon read access to a different chip.
-        
-        ```cpp
-        #include <TMC2209.h>
-        
-        // Instantiate the two TMC2209
-        TMC2209 stepper_driver_0;
-        const TMC2209::SerialAddress SERIAL_ADDRESS_0 = TMC2209::SERIAL_ADDRESS_0;
-        TMC2209 stepper_driver_1;
-        const TMC2209::SerialAddress SERIAL_ADDRESS_1 = TMC2209::SERIAL_ADDRESS_1;
-        const uint8_t REPLY_DELAY = 4;
-        const long SERIAL_BAUD_RATE = 115200;
-        
-        void setup()
-        {
-          // TMC2209::SERIAL_ADDRESS_0 is used by default if not specified
-          stepper_driver_0.setup(Serial1,SERIAL_BAUD_RATE,SERIAL_ADDRESS_0);
-          stepper_driver_0.setReplyDelay(REPLY_DELAY);
-          stepper_driver_1.setup(Serial1,SERIAL_BAUD_RATE,SERIAL_ADDRESS_1);
-          stepper_driver_1.setReplyDelay(REPLY_DELAY);
-        }
-        ```
-        
-        <img src="./images/trinamic_wiring-TMC2209-bidirectional-coupled-multiple-address.svg" width="1920px">
-    
-    2.  Chips needing different settings using multiple UART
-    
-        ```cpp
-        #include <TMC2209.h>
-        
-        // Instantiate the two TMC2209
-        TMC2209 stepper_driver_0;
-        TMC2209 stepper_driver_1;
-        const long SERIAL_BAUD_RATE = 115200;
-        
-        void setup()
-        {
-          stepper_driver_0.setup(Serial1, SERIAL_BAUD_RATE);
-          stepper_driver_1.setup(Serial2, SERIAL_BAUD_RATE);
-        }
-        ```
-        
-        <img src="./images/trinamic_wiring-TMC2209-bidirectional-coupled-multiple-uart.svg" width="1920px">
-
-
-## Step and Direction Interface
-
-
-### Microcontroller Stepper Motor Controller
-
-The step and direction signals may be output from a microcontroller, using one output pin for the step signal and another output pin for the direction signal.
-
-
-### TMC429 and Microcontroller Stepper Motor Controller
-
-The step and direction signals may be output from a dedicated step and direction controller, such as the TMC429.
-
-A library such as the Arduino TMC429 library may be used to control the step and direction output signals.
-
-[Arduino TMC429 Library](https://github.com/janelia-arduino/TMC429)
-
-
-<a id="org6d043c2"></a>
-
-# Settings
-
-The default settings for this library are not the same as the default settings for the TMC2209 chip during power up.
-
-The default settings for this library were chosen to be as conservative as possible so that motors can be attached to the chip without worry that they will accidentally overheat from too much current before library settings can be changed.
-
-These default settings may cause this library to not work properly with a particular motor until the settings are changed.
-
-The driver starts off with the outputs disabled, with the motor current minimized, with analog current scaling disabled, and both the automatic current scaling and automatic gradient adaptation disabled, and the cool step feature disabled.
-
-Change driver settings with care as they may cause the motors, wires, or driver to overheat and be damaged when the current is too high. The driver tends to protect itself and shutdown when it overheats, then reenable when the driver cools, which can result in odd jerky motor motion.
-
-
-## Driver Enable
-
-The driver is disabled by default and must be enabled before use.
-
-The driver may be disabled in two ways, either in hardware or in software, and the driver must be enabled in both ways in order to drive a motor.
-
-To enable the driver in software, or optionally in both hardware and software, use the enable() method.
-
-To disable the driver in software, or optionally in both hardware and software, use the disable() method.
-
-
-### Hardware Enable
-
-The TMC2209 chip has an enable input pin that switches off the power stage, all motor outputs floating, when the pin is driven to a high level, independent of software settings.
-
-The chip itself is hardware enabled by default, but many stepper driver boards pull the enable input pin high, which causes the driver to be disabled by default.
-
-To hardware enable the driver using this library, use the setHardwareEnablePin method to assign a microcontroller pin to contol the TMC2209 enable line.
-
-To hardware enable the driver without using this library, pull the enable pin low, either with a jumper or with an output pin from the microcontroller.
-
-The method hardwareDisabled() can be used to tell if the driver is disabled in hardware.
-
-
-### Software Enable
-
-The TMC2209 may also be enabled and disabled in software, independent of the hardware enable pin.
-
-When the driver is disabled in software it behaves the same as being disabled by the hardware enable pin, the power stages are switched off and all motor outputs are floating.
-
-This library disables the driver in software by default.
-
-
-## Analog Current Scaling
-
-Analog current scaling is disabled in this library by default, so a potentiometer connected to VREF will not set the current limit of the driver. Current settings are controlled by UART commands instead.
-
-Use enableAnalogCurrentScaling() to allow VREF, the analog input of the driver, to be used for current control.
-
-According to the datasheet, modifying VREF or the supply voltage invalidates the result of the automatic tuning process. So take care when attempting to use analog current scaling with automatic tuning at the same time.
-
-
-## Automatic Tuning
-
-The TMC2209 can operate in one of two modes, the voltage control mode and the current control mode.
-
-In both modes, the driver uses PWM (pulse width modulation) to set the voltage on the motor coils, which then determines how much current flows through the coils. In voltage control mode, the driver sets the PWM based only on the driver settings and the velocity of the motor. In current control mode, the driver uses driver settings and the velocity to set the PWM as well, but in addition it also measures the current through the coils and adjusts the PWM automatically in order to maintain the proper current levels in the coils.
-
-Voltage control mode is the default of this library.
-
-The datasheet recommends using current control mode unless the motor type, the supply voltage, and the motor load, the operating conditions, are well known. This library uses voltage control mode by default, though, because there seem to be cases when the driver is unable to calibrate the motor properties properly and that can cause the motor to overheat before the settings are adjusted.
-
-The datasheet explains how to make sure the driver performs the proper automatic tuning routine in order to use current control mode.
-
-Use enableAutomaticCurrentScaling() to switch to current control mode instead.
-
-
-### Voltage Control Mode
-
-Use disableAutomaticCurrentScaling() to switch to voltage control mode and disable automatic tuning.
-
-When automatic current scaling is disabled, the driver operates in a feed forward velocity-controlled mode and will not react to a change of the supply voltage or to events like a motor stall, but it provides a very stable amplitude.
-
-When automatic tuning is disabled, the run current and hold current settings are not enforced by regulation but scale the PWM amplitude only. When automatic tuning is disabled, the PWM offset and PWM gradient values may need to be set manually in order to adjust the motor current to proper levels.
-
-
-### Current Control Mode
-
-Use enableAutomaticCurrentScaling() to switch to current control mode and enable automatic tuning.
-
-Use enableAutomaticGradientAdaptation() when in current control mode to allow the driver to automatically adjust the pwm gradient value.
-
-When the driver is in current control mode it measures the current and uses that feedback to automatically adjust the voltage when the velocity, voltage supply, or load on the motor changes. In order to respond properly to the current feedback, the driver must perform a calibration routine, an automatic tuning procedure, to measure the motor properties. This allows high motor dynamics and supports powering down the motor to very low currents.
-
-Refer to the datasheet to see how to make the driver perform the automatic tuning procedure properly.
-
-
-### PWM Offset
-
-The PWM offset relates the motor current to the motor voltage when the motor is at standstill.
-
-Use setPwmOffset(pwm\_amplitude) to change. pwm\_amplitude range: 0-255
-
-In voltage control mode, increase the PWM offset to increase the motor current.
-
-In current control mode, the pwm offset value is used for initialization only. The driver will calculate the pwm offset value automatically.
-
-
-### PWM Gradient
-
-The PWM gradient adjusts the relationship between the motor current to the motor voltage to compensate for the velocity-dependent motor back-EMF.
-
-Use setPwmGradient(pwm\_amplitude) to change. pwm\_amplitude range: 0-255
-
-In voltage control mode, increase the PWM gradient to increase the motor current if it decreases too much when the motor increases velocity.
-
-In current control mode, the pwm gradient value is used for initialization only. The driver will calculate the pwm gradient value automatically.
-
-
-### Run Current
-
-The run current is used to scale the spinning motor current.
-
-Use setRunCurrent(percent) to change. percent range: 0-100
-
-In voltage control mode, the run current scales the PWM amplitude, but the current setting is not measured and adjusted when changes to the operating conditions occur. Use the PWM offset, the PWM gradient, and the run current all three to adjust the motor current.
-
-In current control mode, setting the run current is the way to adjust the spinning motor current. The driver will measure the current and automatically adjust the voltage to maintain the run current, even with the operating conditions change. The PWM offset and the PWM gradient may be changed to help the automatic tuning procedure, but changing the run current alone is enough to adjust the motor current since the driver will adjust the offset and gradient automatically.
-
-
-### Standstill Mode
-
-The standstill mode determines how the motor will behave when the driver is commanded to be at zero velocity.
-
-Use setStandstillMode(mode) to change. mode values: NORMAL, FREEWHEELING, STRONG\_BRAKING, BRAKING
-
-1.  NORMAL
-
-    In NORMAL mode, the driver actively holds the motor still using the hold current setting to scale the motor current.
-
-2.  FREEWHEELING
-
-    In FREEWHEELING mode, the motor is free to spin freely when the driver is set to zero velocity.
-
-3.  STRONG\_BRAKING and BRAKING
-
-    When the mode is either BRAKING, or STRONG\_BRAKING, the motor coils will be shorted inside the driver so the motor will tend to stay in one place even though current is not actively being driven into the coils.
-
-
-### Hold Current
-
-The hold current is used to scale the standstill motor current, based on the standstill mode and the hold delay settings.
-
-Use setHoldCurrent(percent) to change. percent range: 0-100
-
-In voltage control mode, the hold current scales the PWM amplitude, but the current setting is not measured and adjusted when changes to the operating conditions occur. Use the PWM offset and the hold current both to adjust the motor current.
-
-In current control mode, setting the hold current is the way to adjust the stationary motor current. The driver will measure the current and automatically adjust the voltage to maintain the hold current, even with the operating conditions change. The PWM offset may be changed to help the automatic tuning procedure, but changing the hold current alone is enough to adjust the motor current since the driver will adjust the offset automatically.
-
-
-<a id="org3f060c6"></a>
-
-# Examples
-
-
-## Wiring
-
-
-### Teensy 4.0
-
-<img src="./images/trinamic_wiring-TMC2209-teensy40.svg" width="1920px">
-
-
-### Mega 2560
-
-<img src="./images/trinamic_wiring-TMC2209-mega2560.svg" width="1920px">
-
-
-### Uno
-
-<img src="./images/trinamic_wiring-TMC2209-uno.svg" width="1920px">
-
-
-### Wiring Documentation Source
-
-<https://github.com/janelia-kicad/trinamic_wiring>
-
-
-<a id="orge381e19"></a>
-
-# Hardware Documentation
-
-
-## Datasheets
-
-[Datasheets](./datasheet)
-
-
-## TMC2209 Stepper Driver Integrated Circuit
-
-[Trinamic TMC2209-LA Web Page](https://www.trinamic.com/products/integrated-circuits/details/tmc2209-la)
-
-
-## TMC429 Stepper Controller Integrated Circuit
-
-[Trinamic TMC429 Web Page](https://www.trinamic.com/products/integrated-circuits/details/tmc429/)
-
-
-## SilentStepStick Stepper Driver Board
-
-[Trinamic TMC2209 SilentStepStick Web Page](https://www.trinamic.com/support/eval-kits/details/silentstepstick)
-
-
-## BIGTREETECH TMC2209 V1.2 UART Stepper Motor Driver
-
-[BIGTREETECH TMC2209 Web Page](https://www.biqu.equipment/products/bigtreetech-tmc2209-stepper-motor-driver-for-3d-printer-board-vs-tmc2208)
-
-
-## Janelia Stepper Driver
-
-[Janelia Stepper Driver Web Page](https://github.com/janelia-kicad/stepper_driver)
-
-
-<a id="orgc537c8a"></a>
-
-# Host Computer Setup
-
-
-## Download this repository
-
-<https://github.com/janelia-arduino/TMC2209.git>
-
-```sh
-git clone https://github.com/janelia-arduino/TMC2209.git
+```bash
+ssh <user>@uconsole.local
 ```
 
+If `uconsole.local` is not found, run `hostname -I` on the uConsole and use the
+IP address instead.
 
-## PlatformIO
+If SSH warns that the host identification has changed because you reflashed the
+card, remove only that entry on your laptop:
 
-
-### Install PlatformIO Core
-
-<https://docs.platformio.org/en/latest/core/installation/index.html>
-
-```sh
-python3 -m venv .venv
-source .venv/bin/activate
-pip install platformio
-pio --version
+```bash
+ssh-keygen -R uconsole.local
 ```
 
+## 2. Install the basic packages
 
-### 99-platformio-udev.rules
+```bash
+sudo apt update
+sudo apt -y install git neovim tmux evtest sysstat colortest curl wget unzip pipx
+pipx ensurepath
+```
 
-Linux users have to install udev rules for PlatformIO supported boards/devices.
+Log out and back in so that the pipx path takes effect.
 
-1.  Download udev rules file to /etc/udev/rules.d
+## 3. Install dwm and st
 
-    ```sh
-    curl -fsSL https://raw.githubusercontent.com/platformio/platformio-core/develop/platformio/assets/system/99-platformio-udev.rules | sudo tee /etc/udev/rules.d/99-platformio-udev.rules
-    ```
+Install what they need to build and run:
 
-2.  Restart udev management tool
+```bash
+sudo apt -y install build-essential libx11-dev libxft-dev libxinerama-dev \
+  libimlib2-dev libxrender-dev libfontconfig-dev x11-xserver-utils \
+  picom feh rofi dash scrot alsa-utils pulseaudio-utils
+```
 
-    ```sh
-    sudo service udev restart
-    ```
+Install the BigBlueTerm Nerd Font:
 
-3.  Add user to groups
+```bash
+mkdir -p ~/.local/share/fonts
+cd ~/.local/share/fonts
+wget https://github.com/ryanoasis/nerd-fonts/releases/latest/download/BigBlueTerminal.zip
+unzip -o BigBlueTerminal.zip
+rm BigBlueTerminal.zip
+sudo cp BigBlueTerm437NerdFont-Regular.ttf /usr/share/fonts/truetype/
+fc-cache -fv
+cd
+```
 
-    ```sh
-    sudo usermod -a -G dialout $USER && sudo usermod -a -G plugdev $USER
-    ```
+Clone the suckless repo and install its scripts:
 
-4.  Remove modemmanager
+```bash
+git clone https://github.com/FutureJames/ucsl.git ~/.ucsl
+cd ~/.ucsl/scripts
+chmod +x *.sh
+sudo ./install-scripts.sh
+```
 
-    ```sh
-    sudo apt-get purge --auto-remove modemmanager
-    ```
+Compile dwm and st:
 
-5.  After setting up rules and groups
+```bash
+cd ~/.ucsl/dwm && sudo make clean install
+cd ~/.ucsl/st && sudo make clean install
+cd
+```
 
-    You will need to log out and log back in again (or reboot) for the user group changes to take effect.
-    
-    After this file is installed, physically unplug and reconnect your board.
+## 4. Make dwm the default session
+
+dwm needs X11, and Raspberry Pi OS now starts Wayland by default. Add dwm as a
+session:
+
+```bash
+sudo tee /usr/share/xsessions/dwm.desktop <<'DESKTOP'
+[Desktop Entry]
+Name=dwm
+Comment=Dynamic window manager
+Exec=/usr/local/bin/dwm
+Type=Application
+DESKTOP
+```
+
+Rotate the built-in screen for the login screen and dwm:
+
+```bash
+sudo mkdir -p /etc/X11/xorg.conf.d
+sudo tee /etc/X11/xorg.conf.d/90-uconsole-rotate.conf <<'XORG'
+Section "Monitor"
+    Identifier "DSI-2"
+    Option "Rotate" "right"
+EndSection
+XORG
+```
+
+If the screen is still sideways after the reboot below, run
+`ls /sys/class/drm | grep DSI` and use the name it shows, such as `DSI-1`.
+
+Switch to X11, then select dwm:
+
+```bash
+sudo cp /etc/lightdm/lightdm.conf /etc/lightdm/lightdm.conf.bak
+sudo raspi-config nonint do_wayland W1
+sudo sed -i -E 's/^(user-session|autologin-session)=.*/\1=dwm/' /etc/lightdm/lightdm.conf
+if sudo test -f "/var/lib/AccountsService/users/$USER"; then
+  sudo sed -i 's/^XSession=.*/XSession=dwm/' "/var/lib/AccountsService/users/$USER"
+fi
+sudo reboot
+```
+
+To go back to the Raspberry Pi desktop, run this over SSH:
+
+```bash
+sudo raspi-config nonint do_wayland W2
+sudo reboot
+```
+
+### Optional: login screen theme
+
+```bash
+sudo cp /etc/lightdm/pi-greeter.conf /etc/lightdm/pi-greeter.conf.bak
+sudo tee /etc/lightdm/pi-greeter.conf <<'GREETER'
+[greeter]
+desktop_bg=#00574C
+wallpaper_mode=crop
+gtk-theme-name=Emacs
+gtk-icon-theme-name=hicolor
+gtk-font-name=BigBlueTerm437NerdFont 15
+hide-user-image = true
+GREETER
+```
+
+## 5. Set up the shell
+
+```bash
+sudo apt -y install zsh eza ruby-full
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+```
+
+Answer yes when it offers to make zsh your default shell. Then install the theme,
+the plugins and colorls:
+
+```bash
+ZC="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
+git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "$ZC/themes/powerlevel10k"
+git clone https://github.com/zsh-users/zsh-syntax-highlighting.git "$ZC/plugins/zsh-syntax-highlighting"
+git clone https://github.com/zsh-users/zsh-autosuggestions "$ZC/plugins/zsh-autosuggestions"
+sudo gem install colorls
+```
+
+Change these lines in `~/.zshrc`. Keep `plugins` above the line that loads
+`oh-my-zsh.sh`:
+
+```bash
+ZSH_THEME="powerlevel10k/powerlevel10k"
+plugins=(git zsh-autosuggestions zsh-syntax-highlighting)
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=#666666"
+```
+
+Add this line at the end of `~/.zshrc`, so that zsh finds pipx apps:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Close the terminal, open it again and run:
+
+```bash
+p10k configure
+```
+
+In `~/.p10k.zsh`, comment out `os_icon` under "Line #1".
+
+That's the basics finished.
+
+## 6. Recommended software (optional)
+
+```bash
+sudo DEBIAN_FRONTEND=noninteractive apt -y install \
+  firefox-esr surf qutebrowser vlc mpv \
+  ranger mc ncdu fdupes fzf ripgrep ack bat entr zoxide rsync rclone \
+  htop btop nethogs fastfetch tty-clock \
+  nmap fping tshark netcat-openbsd speedtest-cli aria2 httpie \
+  micro jq bc most xsel libimage-exiftool-perl \
+  newsboat ddgr translate-shell tealdeer khal mutt taskwarrior \
+  figlet lolcat cowsay thefuck
+```
+
+If apt cannot find one of these, remove it from the list and run the command
+again. Debian installs `bat` under the name `batcat`.
+
+Download the tldr pages:
+
+```bash
+tldr --update
+```
+
+Turn on thefuck by adding this line to `~/.zshrc`:
+
+```bash
+eval "$(thefuck --alias)"
+```
+
+### YouTube in the terminal
+
+Install mpv and yt-dlp. yt-dlp needs nodejs for full YouTube support:
+
+```bash
+sudo apt -y install mpv ffmpeg nodejs
+pipx install "yt-dlp[default]"
+mkdir -p ~/.config/yt-dlp ~/.config/mpv
+echo '--js-runtimes node' >> ~/.config/yt-dlp/config
+echo 'ytdl-format=bestvideo[height<=?720]+bestaudio/best' >> ~/.config/mpv/mpv.conf
+```
+
+Add these lines at the end of `~/.zshrc`, then reopen the terminal:
+
+```bash
+yts() { mpv "ytdl://ytsearch:$*"; }
+yta() { mpv --no-video "ytdl://ytsearch:$*"; }
+```
+
+- `yts lofi beats` plays the first search result.
+- `yta lofi beats` plays only the sound.
+- `mpv "<YouTube link>"` plays a particular video.
+
+Press `q` to stop. If YouTube stops working, run `pipx upgrade yt-dlp`.
+
+### Midnight Commander skin
+
+In Midnight Commander (`mc`), press F9, then choose Options > Appearance > Skin:
+`yadt256`.
+
+## 7. Gruvbox themes (optional)
+
+These commands create the config files, so there is nothing to copy from an old
+SD card. They replace any existing `init.vim`, `gruvbox.py` and `gruv.theme`.
+
+### Neovim
+
+```bash
+mkdir -p ~/.config/nvim
+cat > ~/.config/nvim/init.vim <<'EOF'
+call plug#begin()
+Plug 'morhetz/gruvbox'
+call plug#end()
+
+set number
+set mouse=a
+set ignorecase smartcase
+set expandtab shiftwidth=4 tabstop=4
+set termguicolors
+set background=dark
+silent! colorscheme gruvbox
+EOF
+curl -fLo ~/.local/share/nvim/site/autoload/plug.vim --create-dirs \
+  https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim
+```
+
+Open `nvim`, run `:PlugInstall`, then quit with `:qa` and open it again.
+
+### ranger
+
+```bash
+mkdir -p ~/.config/ranger/colorschemes
+cat > ~/.config/ranger/colorschemes/gruvbox.py <<'EOF'
+from ranger.colorschemes.default import Default
+from ranger.gui.color import default, normal, bold, reverse
+
+BG = 235
+GRAY = 245
+FG = 223
+RED = 167
+GREEN = 142
+YELLOW = 214
+BLUE = 109
+PURPLE = 175
+AQUA = 108
+ORANGE = 208
 
 
-### Compile the firmware
+class Scheme(Default):
+    progress_bar_color = BLUE
 
-1.  Gnu/Linux
+    def use(self, context):
+        fg, bg, attr = Default.use(self, context)
 
-    ```sh
-    make teensy-firmware
-    make mega-firmware
-    make uno-firmware
-    ```
+        if context.reset:
+            return fg, bg, attr
 
-2.  Other
+        if context.in_browser:
+            fg, bg = FG, default
+            attr = reverse if context.selected else normal
 
-    ```sh
-    pio run -e teensy40
-    pio run -e mega
-    pio run -e uno
-    ```
+            if context.directory:
+                fg = BLUE
+                attr |= bold
+            elif context.executable and not context.link:
+                fg = GREEN
+                attr |= bold
+            if context.container:
+                fg = RED
+            if context.image:
+                fg = PURPLE
+            elif context.video or context.audio:
+                fg = ORANGE
+            elif context.document:
+                fg = YELLOW
+            if context.link:
+                fg = AQUA if context.good else RED
+            if context.empty or context.error:
+                fg = RED
+            if context.border:
+                fg = GRAY
+            if context.tag_marker and not context.selected:
+                fg = RED
+                attr |= bold
+            if not context.selected and (context.cut or context.copied):
+                fg = GRAY
+            if context.main_column and context.marked:
+                fg = YELLOW
+                attr |= bold
 
+        elif context.in_titlebar:
+            if context.hostname:
+                fg = RED if context.bad else GREEN
+            elif context.directory:
+                fg = BLUE
+            elif context.link:
+                fg = AQUA
+            elif context.tab:
+                fg = YELLOW if context.good else GRAY
+            else:
+                fg = FG
 
-### Upload the firmware
+        elif context.in_statusbar:
+            if context.permissions:
+                fg = RED if context.bad else AQUA
+            if context.message and context.bad:
+                fg = RED
+            if context.loaded:
+                fg, bg = BG, BLUE
 
-1.  Gnu/Linux
+        return fg, bg, attr
+EOF
+grep -qxF 'set colorscheme gruvbox' ~/.config/ranger/rc.conf 2>/dev/null || \
+  echo 'set colorscheme gruvbox' >> ~/.config/ranger/rc.conf
+```
 
-    ```sh
-    make teensy-upload
-    make mega-upload
-    make uno-upload
-    ```
+### btop
 
-2.  Other
+```bash
+mkdir -p ~/.config/btop/themes
+cat > ~/.config/btop/themes/gruv.theme <<'EOF'
+# Text and background
+theme[main_bg]="#282828"
+theme[main_fg]="#ebdbb2"
+theme[title]="#fbf1c7"
+theme[hi_fg]="#fe8019"
+theme[selected_bg]="#504945"
+theme[selected_fg]="#fabd2f"
+theme[inactive_fg]="#665c54"
+theme[graph_text]="#a89984"
+theme[meter_bg]="#3c3836"
+theme[proc_misc]="#8ec07c"
 
-    ```sh
-    pio run -e teensy40 -t upload
-    pio run -e mega -t upload
-    pio run -e uno -t upload
-    ```
+# Box outlines
+theme[cpu_box]="#83a598"
+theme[mem_box]="#b8bb26"
+theme[net_box]="#d3869b"
+theme[proc_box]="#fe8019"
+theme[div_line]="#504945"
 
+# Temperature and CPU: green, yellow, red
+theme[temp_start]="#b8bb26"
+theme[temp_mid]="#fabd2f"
+theme[temp_end]="#fb4934"
+theme[cpu_start]="#b8bb26"
+theme[cpu_mid]="#fabd2f"
+theme[cpu_end]="#fb4934"
 
-### Serial Terminal Monitor
+# Memory and disks
+theme[free_start]="#79740e"
+theme[free_mid]="#98971a"
+theme[free_end]="#b8bb26"
+theme[cached_start]="#076678"
+theme[cached_mid]="#458588"
+theme[cached_end]="#83a598"
+theme[available_start]="#b57614"
+theme[available_mid]="#d79921"
+theme[available_end]="#fabd2f"
+theme[used_start]="#9d0006"
+theme[used_mid]="#cc241d"
+theme[used_end]="#fb4934"
 
-1.  Gnu/Linux
+# Network
+theme[download_start]="#076678"
+theme[download_mid]="#458588"
+theme[download_end]="#83a598"
+theme[upload_start]="#8f3f71"
+theme[upload_mid]="#b16286"
+theme[upload_end]="#d3869b"
 
-    ```sh
-    make monitor
-    ```
+# Process list
+theme[process_start]="#b8bb26"
+theme[process_mid]="#fabd2f"
+theme[process_end]="#fb4934"
+EOF
+```
 
-2.  Other
+Open `btop`, press Esc, choose Options, and use the left and right arrows on
+"Color theme" until you reach `gruv`.
 
-    ```sh
-    pio device monitor
-    ```
+## 8. Gmail in mutt (optional)
+
+Gmail needs an app password, not your normal password. Your Google account must
+have 2-Step Verification turned on.
+
+Create an app password at
+[myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords).
+Google shows it only once, so leave the page open.
+
+Store it encrypted. gpg asks you to choose a passphrase. The last command asks for
+the app password, which you type without the spaces:
+
+```bash
+sudo apt -y install mutt pass pinentry-curses w3m
+echo 'export GPG_TTY=$TTY' >> ~/.zshrc
+export GPG_TTY=$(tty)
+gpg --quick-generate-key uconsole-mail default default never
+pass init uconsole-mail
+pass insert gmail-app
+```
+
+Create the config. This replaces any existing `~/.mutt/muttrc`:
+
+```bash
+mkdir -p ~/.mutt ~/.cache/mutt
+cat > ~/.mutt/muttrc <<'EOF'
+# Account: change these two lines
+set my_email = "you@gmail.com"
+set realname = "Your Name"
+
+set from = $my_email
+set use_from = yes
+set ssl_force_tls = yes
+
+# Receiving
+set imap_user = $my_email
+set imap_pass = "`pass show gmail-app`"
+set folder = "imaps://imap.gmail.com/"
+set spoolfile = "+INBOX"
+set postponed = "+[Gmail]/Drafts"
+set trash = "+[Gmail]/Trash"
+set mail_check = 60
+mailboxes +INBOX "+[Gmail]/Sent Mail" "+[Gmail]/Drafts" "+[Gmail]/All Mail"
+
+# Sending (Gmail saves its own copy of sent mail)
+set smtp_url = "smtps://$my_email@smtp.gmail.com:465/"
+set smtp_pass = $imap_pass
+unset record
+
+# General
+set editor = "nvim"
+set sort = reverse-date
+set header_cache = "~/.cache/mutt/"
+set message_cachedir = "~/.cache/mutt/"
+auto_view text/html
+alternative_order text/plain text/html
+
+# Gruvbox colors
+color normal     color223 default
+color status     color223 color239
+color indicator  color235 color214
+color tree       color108 default
+color header     color109 default "^(From|Date|To):"
+color header     color214 default "^Subject:"
+color quoted     color142 default
+color quoted1    color108 default
+color signature  color245 default
+color attachment color175 default
+color error      color167 default
+color message    color142 default
+color index      color214 default "~N"
+color index      color208 default "~F"
+color index      color167 default "~D"
+EOF
+chmod 700 ~/.mutt ~/.cache/mutt
+nvim ~/.mutt/muttrc
+```
+
+Fill in your address and name at the top, save with `:wq`, then run `mutt`.
+
+mutt keeps unencrypted copies of messages in `~/.cache/mutt`. To avoid that,
+delete the `header_cache` and `message_cachedir` lines.
+
+If you lose the uConsole, remove the app password on the same Google page.
+Changing your Google password also cancels it. To store a new one, run
+`pass insert -f gmail-app`.
